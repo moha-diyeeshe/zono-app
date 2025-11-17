@@ -1,0 +1,312 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load sass_tags %}
+
+{% block css %}
+<link rel="stylesheet" type="text/css" href="{% static 'assets/css/vendors/datatables.css' %}">
+{% endblock %}
+
+{% block content %}
+
+
+<!-- Container-fluid starts-->
+<div class="container-fluid">
+  <div class="row">
+
+    <div class="col-sm-12">
+        <div class="card">
+          <div class="card-header pb-0 card-no-border">
+            <h4 class="mb-3">Menues Regestration</h4><span>
+              Here You can regester Update and delete Menues </span>
+                                                    <div class="col-md-6 mb-3">
+                                                        <label for="parentfilter" class="form-label">Parent ID</label>
+                                                        <select class="form-control" id="parentfilter" name="parent_id">
+                                                            <option value=""  >ALL MENUES</option>
+                                                            {% for menu in parent_menus %}
+                                                            <option value="{{ menu.id }}">{{ menu.title }}</option>
+                                                            {% endfor %}
+                                                        </select>
+                                                    </div>
+                                                    
+          </div>
+          <div class="card-body">
+            <div class="table-responsive custom-scrollbar">
+              <button class="btn btn-secondary mb-3" id="addMenuButton" onclick="addMenu()">Add Menue</button>
+              <table class="display" id="sidebarTable"> 
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Icon</th>
+                    <th> Url</th>
+                    <th> Parent Name</th>
+                    <th>Date</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                
+                </tbody>
+               
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+</div>
+
+
+<!-- Modal for Adding/Editing Menu Items -->
+<div class="modal fade" id="menuModal" tabindex="-1" role="dialog" aria-labelledby="menuModalLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+      <div class="modal-content">
+          <div class="modal-header">
+              <h5 class="modal-title" id="menuModalLabel">Edit Menu</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <form id="menuForm">
+              {% csrf_token %}
+                  <div class="mb-3">
+                      <label for="title" class="form-label">Title</label>
+                      <input type="text" class="form-control" id="title" name="title" required>
+                  </div>
+                  <div class="mb-3">
+                      <label for="icon_name" class="form-label">Icon Name</label>
+                      <input type="text" class="form-control" id="icon_name" name="icon_name" required>
+                  </div>
+                  <div class="mb-3">
+                      <label for="url" class="form-label">URL</label>
+                      <input type="text" class="form-control" id="url" name="url" required>
+                  </div>
+                  <div class="mb-3">
+                    <label for="parent_id" class="form-label">Parent ID</label>
+                    <select class="form-control" id="parent_id" name="parent_id">
+                        <!-- Options will be dynamically populated here -->
+                    </select>
+                </div> 
+                  <div class="mb-3">
+                    <label for="content_type" class="form-label">Content Type</label>
+                    <select class="form-control" id="content_type" name="content_type">
+                        <!-- Options will be dynamically populated here -->
+                    </select>
+                </div>                             
+                  <div class="mb-3">
+                      <label for="order" class="form-label">Order</label>
+                      <input type="number" class="form-control" id="order" name="order">
+                  </div>
+                  <input type="hidden" id="menuId" name="menuId">
+              </form>
+          </div>
+          <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+              <button type="button" class="btn btn-primary" id="saveButton">Save changes</button>
+
+          </div>
+      </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scriptcontent %}
+
+<script src="{% static 'assets/js/datatable/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'assets/js/datatable/datatables/datatable.custom.js' %}"></script>
+<script src="{% static 'assets/js/sweet-alert/sweetalert.min.js' %}"></script>
+<script src="{% static 'assets/js/sweet-alert/app.js' %}"></script>
+<script src="{% static 'assets/js/height-equal.js' %}"></script>
+
+
+
+
+
+
+<script>
+  $(document).ready(function() {
+
+
+    
+
+
+    var table = $('#sidebarTable').DataTable({
+    "ajax": {
+        "url": "/system/menues/list/",
+        "type": "GET",
+        "data": function (d) {
+            d.parent_id = $('#parentfilter').val(); // Include parent_id in the AJAX request
+        },
+        "dataSrc": ""
+    },
+    "columns": [
+        { "data": "title" },
+        { "data": "icon_name" },
+        { "data": "url" },
+        { "data": "parent_id__title" },
+        { "data": "order" },
+        {
+            "data": "id",  // Ensure this is correctly targeting the ID field from your data source
+            "render": function(data, type, row) {
+                return `<button onclick="editItem(${data})" class="btn btn-primary"><i class="icon-pencil-alt"></i></button>
+                        <button onclick="deleteItem(${data})" class="btn btn-danger"><i class="icon-trash"></i></button>`;
+            },
+            "orderable": false  // Disable ordering on this column
+        }
+
+    ]
+});
+$('#parentfilter').change(function() {
+    table.ajax.reload(null, false); // Ensure that the DataTable is reloaded using the new filter
+});
+
+
+
+     $('#saveButton').on('click', function() {
+        saveOrUpdateMenu();
+    });
+
+    function populateParents() {
+        return $.get('/system/menues/list/', function(data) {
+            var parentSelect = $('#parent_id');
+            parentSelect.empty();
+            parentSelect.append($('<option>').val('').text('No Parent'));
+            data.forEach(function(item) {
+                parentSelect.append($('<option>').val(item.id).text(item.title));
+            });
+        });
+    }
+
+    function populateContentTypes() {
+        return $.get('/system/content_types/', function(data) {
+            var contentTypeSelect = $('#content_type');
+            contentTypeSelect.empty();
+            contentTypeSelect.append($('<option>').val('').text('No Content Type'));
+            data.forEach(function(item) {
+                contentTypeSelect.append($('<option>').val(item.id).text(item.name));
+            });
+        });
+    }
+    window.addMenu = function() {
+            $('#menuForm')[0].reset();  // Reset the form to clear previous entries
+            populateParents()
+            populateContentTypes()
+            $('#menuId').val('');  // Ensure no ID is set for a new creation
+            $('#menuModalLabel').text('Add New Menu');  // Change modal title
+            $('#menuModal').modal('show');  // Show the modal
+        };
+
+
+
+
+        // Function to handle Edit Menu
+        window.editItem = function(id) {
+            $.ajax({
+                url: `/system/menues/edit/${id}`,
+                type: 'GET',
+                success: function(data) {
+                    if(data.error) {
+                        Swal.fire('Error', data.error, 'error');
+                    } else {
+                        // Asynchronously populate parents and content types and then set their values
+                        $.when(populateParents(), populateContentTypes()).done(function() {
+                            $('#title').val(data.title);
+                            $('#icon_name').val(data.icon_name);
+                            $('#url').val(data.url);
+                            // Ensure dropdowns are populated before setting their values
+                            $('#parent_id').val(data.parent).trigger('change');
+                            $('#content_type').val(data.content_type).trigger('change');
+                            $('#order').val(data.order);
+                            $('#menuId').val(data.id);
+                            $('#menuModalLabel').text('Edit Menu');
+                            $('#menuModal').modal('show');
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.fire('Error', 'Failed to fetch menu details: ' + xhr.responseText, 'error');
+                }
+            });
+        };
+
+        window.deleteItem = function(id) {
+    Swal2.fire({
+        title: 'Are you sure?',
+        text: "This action cannot be undone!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            $.ajax({
+                url: `/system/menues/delete/${id}/`, // Make sure this URL is correct and expects a POST request
+                type: 'POST',
+                success: function(response) {
+                    // Assume response is successful and the server sends back a positive confirmation
+                    table.ajax.reload(null, false); // Reloads the data table, setting to false to stay on the current page number
+                    Swal.fire('Deleted!', 'Menu has been deleted.', 'success');
+                },
+                error: function(xhr, ajaxOptions, thrownError) {
+                    // Handle errors here
+                    if (xhr && xhr.responseJSON && xhr.responseJSON.error) {
+                        Swal.fire('Error!', xhr.responseJSON.error, 'error');
+                    } else {
+                        Swal.fire('Error!', 'Something went wrong, please try again.', 'error');
+                    }
+                }
+            });
+        }
+    });
+};
+
+
+
+
+
+    
+
+  function saveOrUpdateMenu() {
+      event.preventDefault(); 
+      var id = $('#menuId').val(); // Check if this is set to determine add or edit
+      var url = id ? `/system/menues/edit/${id}/` : '/system/menues/add/'; // Determine the URL based on the id
+      var formData = {
+          menuId: id,
+          title: $('#title').val(),
+          icon_name: $('#icon_name').val(),
+          url: $('#url').val(),
+          parent_id: $('#parent_id').val(),
+          order: $('#order').val(),
+      };
+      console.log(formData)
+
+      $.ajax({
+          url: url,
+          method: 'POST',
+          data: formData,
+          success: function(response) {
+              $('#menuModal').modal('hide');
+              $('#sidebarTable').DataTable().ajax.reload();
+              Swal.fire({
+                  icon: 'success',
+                  title: id ? 'Updated' : 'Added',
+                  text: id ? 'Menu item updated successfully!' : 'New menu item created successfully!'
+              });
+          },
+          error: function(xhr, status, error) {
+              Swal.fire({
+                  icon: 'error',
+                  title: 'Error',
+                  text: 'Failed to ' + (id ? 'update' : 'add') + ' menu item: ' + xhr.responseText
+              });
+          }
+      });
+  }
+
+
+    });
+
+
+
+</script>
+{% endblock %}

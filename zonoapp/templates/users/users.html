@@ -1,0 +1,613 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load sass_tags %}
+
+{% block css %}
+<link rel="stylesheet" type="text/css" href="{% static 'assets/css/vendors/datatables.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'assets/css/vendors/sweetalert2.css' %}">
+<link rel="stylesheet" type="text/css" href="{% static 'assets/css/vendors/intltelinput.min.css' %}">
+
+
+{% endblock %}
+
+{% block content %}
+<!-- Container-fluid starts-->
+<div class="container-fluid">
+  <div class="row">
+    <div class="col-sm-12">
+        <div class="card">
+          <div class="card-header pb-0 card-no-border">
+            <h4 class="mb-3">User Management</h4><span>
+              Manage your system users here. Add, edit, or delete user records as needed.</span>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive custom-scrollbar">
+              <button class="btn btn-secondary mb-3" id="addUserButton" onclick="addUser()">Add User</button>
+              <table class="display" id="userTable"> 
+                <thead>
+                  <tr>
+                    <th>Email</th>
+                    <th>UserName</th>
+                    <th>First Name</th>
+                    <th>Last Name</th>
+                    <th>Is Active</th>
+                    <th>Is Staff</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+</div>
+
+<!-- Modal for Adding/Editing Users -->
+<div class="modal fade" id="userModal" tabindex="-1" role="dialog" aria-labelledby="userModalLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+      <div class="modal-content">
+          <div class="modal-header">
+              <h5 class="modal-title" id="userModalLabel">Edit User</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <form id="userForm">
+              {% csrf_token %}
+                  <div class="mb-3">
+                      <label for="email" class="form-label">Email</label>
+                      <input type="email" class="form-control" id="email" name="email" required>
+                  </div>
+                  <div class="mb-3">
+                    <label for="username" class="form-label">User Name</label>
+                    <input type="text" class="form-control" id="username" name="username">
+                </div>
+                  <div class="mb-3">
+                      <label for="first_name" class="form-label">First Name</label>
+                      <input type="text" class="form-control" id="first_name" name="first_name">
+                  </div>
+                  <div class="mb-3">
+                      <label for="last_name" class="form-label">Last Name</label>
+                      <input type="text" class="form-control" id="last_name" name="last_name">
+                  </div>
+                  <div class="mb-3">
+                    <label for="is_active" class="form-label">Is Active</label>
+                    <select class="form-control" id="is_active" name="is_active">
+                        <option value="true">Yes</option>
+                        <option value="false">No</option>
+                    </select>
+                </div>
+                
+                <input type="hidden" id="userId" name="userId">
+            </form>
+          </div>
+          <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+              <button type="button" class="btn btn-primary" id="saveUserButton">Save changes</button>
+          </div>
+      </div>
+  </div>
+</div>
+
+
+
+
+
+ <!-- Modal for Assigning Groups to User -->
+ <div class="modal fade" id="assignGroupsToUser" tabindex="-1" role="dialog" aria-labelledby="userModalLabel" aria-hidden="true">    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="assignGroupsModalLabel">Assign Groups to User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="assignGroupsForm">
+                    {% csrf_token %}
+                    <input type="text" id="searchGroups" placeholder="Search groups..." class="form-control mb-3">
+                    <div id="assignableGroups" class="group-checkboxes"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="saveAssignedGroups">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Modal for Removing Groups from User -->
+<div class="modal fade" id="removeGroupsModal" tabindex="-1" role="dialog" aria-labelledby="removeGroupsModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="removeGroupsModalLabel">Remove Groups from User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="removeGroupsForm">
+                    {% csrf_token %}
+                    <input type="text" id="searchRemoveGroups" placeholder="Search groups..." class="form-control mb-3">
+                    <div id="removableGroups" class="group-checkboxes"></div>
+                </form>
+            </div>
+            <div the "modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-danger" id="saveRemovedGroups">Remove Selected</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+<!-- Modal for Assigning Permissions to User -->
+<div class="modal fade" id="assignPermissionsModal" tabindex="-1" role="dialog" aria-labelledby="assignPermissionsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">  <!-- Consider modal-lg for larger modal -->
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="assignPermissionsModalLabel">Assign Permissions to User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="searchPermissions" placeholder="Search permissions..." class="form-control mb-3">
+                <div id="assignablePermissions" class="permissions-checkboxes overflow-auto" style="max-height: 400px;"></div> <!-- Fixed height with overflow -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="saveAssignedPermissionsButton">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+<!-- Modal for Removing Permissions from User -->
+<div class="modal fade" id="removePermissionsModal" tabindex="-1" role="dialog" aria-labelledby="removePermissionsModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="removePermissionsModalLabel">Remove Permissions from User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="removePermissionsForm">
+                    {% csrf_token %}
+                    <input type="text" id="searchRemovePermissions" placeholder="Search permissions..." class="form-control mb-3">
+                    <div id="removablePermissions" class="permissions-checkboxes"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-danger" onclick="saveRemovedPermissions()">Remove Selected</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+{% endblock %}
+
+{% block scriptcontent %}
+<script src="{% static 'assets/js/datatable/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'assets/js/datatable/datatables/datatable.custom.js' %}"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+$(document).ready(function() {
+    $('#userTable').DataTable({
+        "ajax": {
+            "url": "/system/users/list/",
+            "type": "GET",
+            "dataSrc": ""
+        },
+        "columns": [
+            { "data": "email" },
+            { "data": "username" },
+            { "data": "first_name" },
+            { "data": "last_name" },
+            { "data": "is_active", "render": function(data) { return data ? 'Yes' : 'No'; } },
+            { "data": "is_staff", "render": function(data) { return data ? 'Yes' : 'No'; } },
+            { 
+                "data": "id",
+                "render": function(data, type, row) {
+                    return `
+                        <button onclick="assignGroupsToUser(${data})"><i class="icon-plus"></i></button>
+                        <button onclick="removeGroupsFromUser(${data})"><i class="icon-minus"></i></button>
+                         <button onclick="assignPermissionsToUser(${data})"><i class="icon-key"></i></button>
+                         <button onclick="removePermissionsFromUser(${data})"><i class="icon-unlock-alt"></i></button>
+                        <button onclick="editUser(${data})"><i class="icon-pencil-alt"></i></button>
+                        <button onclick="deleteUser(${data})"> <i class="icon-trash"></i></button>
+                    `;
+                }
+            }
+        ]
+    });
+
+    $('#saveUserButton').on('click', function() {
+        saveOrUpdateUser();
+    });
+
+    $('#saveAssignedGroups').on('click',function(){
+        saveAssignedGroups();
+    })
+
+    $('#saveRemovedGroups').on('click',function(){
+        saveRemovedGroups();
+    })
+
+    window.addUser = function() {
+        $('#userForm')[0].reset();  // Reset the form to clear previous entries
+        $('#userId').val('');  // Ensure no ID is set for a new creation
+        $('#userModalLabel').text('Add New User');  // Change modal title
+        $('#userModal').modal('show');  // Show the modal
+    };
+
+    window.editUser = function(id) {
+        $.ajax({
+            url: `/system/users/edit/${id}`,
+            type: 'GET',
+            success: function(data) {
+                if(data.error) {
+                    Swal.fire('Error', data.error, 'error');
+                } else {
+                    $('#email').val(data.email);
+                    $('#username').val(data.username);
+                    $('#first_name').val(data.first_name);
+                    $('#last_name').val(data.last_name);
+                    $('#is_active').val(data.is_active.toString()).trigger('change');
+                    $('#is_staff').val(data.is_staff.toString()).trigger('change');
+                    $('#userId').val(data.id);
+                    $('#userModalLabel').text('Edit User');
+                    $('#userModal').modal('show');
+                }
+            },
+            error: function(xhr, status, error) {
+                Swal.fire('Error', 'Failed to fetch user details: ' + xhr.responseText, 'error');
+            }
+        });
+    };
+
+
+    $('#saveAssignedPermissionsButton').on('click', saveAssignedPermissions);
+    $('#saveRemovedPermissionsButton').on('click', saveRemovedPermissions);
+
+
+
+    // the delete function
+    window.deleteUser = function(id) {
+        Swal.fire({
+            title: 'Are you sure?',
+            text: "This action cannot be undone!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, delete it!'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: `/system/users/delete/${id}/`,
+                    type: 'POST',
+                    success: function(response) {
+                        $('#userTable').DataTable().ajax.reload(null, false);
+                        Swal.fire('Deleted!', 'User has been deleted.', 'success');
+                    },
+                    error: function(xhr, ajaxOptions, thrownError) {
+                        Swal.fire('Error!', xhr.responseJSON.error, 'error');
+                    }
+                });
+            }
+        });
+    };
+
+    function saveOrUpdateUser() {
+        event.preventDefault(); 
+        var id = $('#userId').val();
+        var url = id ? `/system/users/edit/${id}/` : '/system/users/add/';
+        var formData = $('#userForm').serialize();
+        console.log(formData)
+
+        $.ajax({
+            url: url,
+            method: 'POST',
+            data: formData,
+            success: function(response) {
+                $('#userModal').modal('hide');
+                $('#userTable').DataTable().ajax.reload();
+                Swal.fire({
+                    icon: 'success',
+                    title: id ? 'Updated' : 'Added',
+                    text: id ? 'User updated successfully!' : 'New user created successfully!'
+                });
+            },
+            error: function(xhr, status, error) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Failed to ' + (id ? 'update' : 'add') + ' user: ' + xhr.responseText
+                });
+            }
+        });
+    }
+
+
+
+
+    window.assignGroupsToUser = function(userId) {
+        $('#userId').val(userId);
+        $.ajax({
+            url: `/system/users/${userId}/assignable-groups/`,
+            type: 'GET',
+            success: function(data) {
+                var container = $('#assignableGroups');
+                container.empty(); // Clear previous entries
+                data.groups.forEach(function(group) {
+                    var checkbox = $('<input>').attr({
+                        type: 'checkbox',
+                        id: 'group_' + group.id,
+                        name: 'groups',
+                        value: group.id,
+                        class: 'group-checkbox'
+                    });
+                    var label = $('<label>').attr('for', 'group_' + group.id).text(group.name);
+                    container.append($('<div>').append(checkbox).append(label));
+                });
+
+                $('#assignGroupsToUser').modal('show');
+            },
+            error: function() {
+                Swal.fire('Error', 'Failed to fetch groups', 'error');
+            }
+        });
+    };
+
+
+
+
+    $('#searchGroups').keyup(function() {
+        var searchText = $(this).val().toLowerCase();
+        $('#assignableGroups label').each(function() {
+            var currentLabel = $(this).text().toLowerCase();
+            $(this).closest('div').toggle(currentLabel.includes(searchText));
+        });
+    });
+
+
+
+    window.removeGroupsFromUser = function(userId) {
+        $('#userId').val(userId);
+        // Fetch groups assigned to the user
+        $.ajax({
+            url: `/system/users/${userId}/removable-groups/`,
+            type: 'GET',
+            success: function(data) {
+                var container = $('#removableGroups');
+                container.empty(); // Clear previous entries
+                data.groups.forEach(function(group) {
+                    var checkbox = $('<input>').attr({
+                        type: 'checkbox',
+                        id: 'groupRemove_' + group.id,
+                        name: 'groups',
+                        value: group.id,
+                        class: 'group-checkbox'
+                    });
+                    var label = $('<label>').attr('for', 'groupRemove_' + group.id).text(group.name);
+                    container.append($('<div>').append(checkbox).append(label));
+                });
+                $('#removeGroupsModal').modal('show');
+            },
+            error: function() {
+                Swal.fire('Error', 'Failed to fetch groups', 'error');
+            }
+        });
+    };
+
+    $('#searchRemoveGroups').keyup(function() {
+        var searchText = $(this).val().toLowerCase();
+        $('#removableGroups label').each(function() {
+            var currentLabel = $(this).text().toLowerCase();
+            $(this).closest('div').toggle(currentLabel.includes(searchText));
+        });
+    });
+
+
+
+
+    function saveAssignedGroups() {
+        var userId = $('#userId').val();  // Assuming userId is stored
+        var selectedGroups = [];
+        // Get all checked checkboxes from the container
+        $('#assignableGroups input[type="checkbox"]:checked').each(function() {
+            selectedGroups.push($(this).val());
+        });
+
+        console.log('UserID:', userId, 'Groups:', selectedGroups);  // Debugging output
+
+        $.post(`/system/users/${userId}/assign-groups/`, {
+            groups: selectedGroups
+        }, function(response) {
+            $('#assignGroupsToUser').modal('hide');
+            Swal.fire('Updated!', 'Groups assigned successfully.', 'success');
+        }).fail(function() {
+            Swal.fire('Error!', 'Failed to assign groups.', 'error');
+        });
+    }
+
+
+    function saveRemovedGroups() {
+        var userId = $('#userId').val();  // Assuming userId is stored
+        var selectedGroups = [];
+        $('#removableGroups input[type="checkbox"]:checked').each(function() {
+            selectedGroups.push($(this).val());
+        });
+
+        $.post(`/system/users/${userId}/remove-groups/`, {
+            groups: selectedGroups
+        }, function(response) {
+            $('#removeGroupsModal').modal('hide');
+            Swal.fire('Updated!', 'Groups removed successfully.', 'success');
+        }).fail(function() {
+            Swal.fire('Error!', 'Failed to remove groups.', 'error');
+        });
+    }
+
+
+
+
+    var permissionsData = []; // Store all permissions data here
+
+function loadPermissions(permissions) {
+    permissionsData = permissions;
+    renderPermissions(permissionsData); // Initial render with all permissions
+}
+
+function renderPermissions(data) {
+    var container = $('#assignablePermissions');
+    container.empty(); // Clear previous entries
+    data.forEach(function(permission) {
+        var checkbox = $('<input>').attr({
+            type: 'checkbox',
+            id: 'perm_' + permission.id,
+            name: 'permissions',
+            value: permission.id,
+            class: 'permission-checkbox'
+        });
+        var label = $('<label>').attr('for', 'perm_' + permission.id).text(permission.name);
+        container.append($('<div>').append(checkbox).append(label));
+    });
+}
+
+$('#searchPermissions').on('keyup', function() {
+    var searchText = $(this).val().toLowerCase();
+    var filteredPermissions = permissionsData.filter(permission => permission.name.toLowerCase().includes(searchText));
+    renderPermissions(filteredPermissions); // Re-render permissions based on search
+});
+
+// Assuming permissions are loaded when the modal is triggered
+window.assignPermissionsToUser = function(userId) {
+    $('#userId').val(userId);
+    $.ajax({
+        url: `/system/users/${userId}/assignable-permissions/`,
+        type: 'GET',
+        success: function(data) {
+            loadPermissions(data.permissions);
+            $('#assignPermissionsModal').modal('show');
+        },
+        error: function() {
+            Swal.fire('Error', 'Failed to fetch permissions', 'error');
+        }
+    });
+};
+
+
+    window.removePermissionsFromUser = function(userId) {
+        $('#userId').val(userId);
+        $.ajax({
+            url: `/system/users/${userId}/removable-permissions/`,
+            type: 'GET',
+            success: function(data) {
+                var container = $('#removablePermissions');
+                container.empty(); // Clear previous entries
+                data.permissions.forEach(function(permission) {
+                    var checkbox = $('<input>').attr({
+                        type: 'checkbox',
+                        id: 'permRemove_' + permission.id,
+                        name: 'permissions',
+                        value: permission.id,
+                        class: 'permission-checkbox'
+                    });
+                    var label = $('<label>').attr('for', 'permRemove_' + permission.id).text(permission.name);
+                    container.append($('<div>').append(checkbox).append(label));
+                });
+                $('#removePermissionsModal').modal('show');
+            },
+            error: function() {
+                Swal.fire('Error', 'Failed to fetch permissions', 'error');
+            }
+        });
+    };
+
+
+    $('#searchRemovePermissions').on('keyup', function() {
+            var searchText = $(this).val().toLowerCase();
+            $('#removablePermissions div').each(function() {
+                var permissionName = $(this).text().toLowerCase();
+                $(this).toggle(permissionName.includes(searchText));
+            });
+        });
+
+
+
+    function saveAssignedPermissions() {
+        var userId = $('#userId').val();  // Retrieve the user ID stored earlier
+        var selectedPermissions = [];
+        $('#assignablePermissions input[type="checkbox"]:checked').each(function() {
+            selectedPermissions.push($(this).val());
+        });
+
+        $.ajax({
+            url: `/system/users/${userId}/assign-permissions/`,
+            type: 'POST',
+            data: {
+                'permissions': selectedPermissions,
+                'csrfmiddlewaretoken': $('input[name="csrfmiddlewaretoken"]').val()  // CSRF token for Django
+            },
+            traditional: true,  // This ensures jQuery encodes the array correctly
+            success: function(response) {
+                $('#assignPermissionsModal').modal('hide');
+                Swal.fire('Success', 'Permissions assigned successfully.', 'success');
+            },
+            error: function(xhr) {
+                Swal.fire('Error', 'Failed to assign permissions: ' + xhr.responseText, 'error');
+            }
+        });
+    }
+
+
+    function saveRemovedPermissions() {
+        var userId = $('#userId').val();  // Retrieve the user ID stored earlier
+        var selectedPermissions = [];
+        $('#removablePermissions input[type="checkbox"]:checked').each(function() {
+            selectedPermissions.push($(this).val());
+        });
+
+        $.ajax({
+            url: `/system/users/${userId}/remove-permissions/`,
+            type: 'POST',
+            data: {
+                'permissions': selectedPermissions,
+                'csrfmiddlewaretoken': $('input[name="csrfmiddlewaretoken"]').val()  // CSRF token for Django
+            },
+            traditional: true,  // This ensures jQuery encodes the array correctly
+            success: function(response) {
+                $('#removePermissionsModal').modal('hide');
+                Swal.fire('Success', 'Permissions removed successfully.', 'success');
+            },
+            error: function(xhr) {
+                Swal.fire('Error', 'Failed to remove permissions: ' + xhr.responseText, 'error');
+            }
+        });
+    }
+
+
+
+
+
+    
+
+});
+</script>
+{% endblock %}
